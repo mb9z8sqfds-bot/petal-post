@@ -2388,10 +2388,40 @@ const colors=[
  ['#e87596','#a02640','#f7eee3','#658b71','#7869ad','#302939']
 ]
 let state={flowers:[0,2,10,0,40,0,20,0,40,10,2,50,20,30,70,40,60,2,80],paper:1,inner:0,bow:2,spread:100,note:'',name:''}
+const initialFlowers=state.flowers.slice()
+function decodeGift(hash){
+ const compact=hash.startsWith('~')
+ const bytes=Uint8Array.from(atob(hash.slice(compact?1:0).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+ const decoder=new TextDecoder('utf-8',{fatal:true})
+ if(!compact)return JSON.parse(decoder.decode(bytes))
+ if(bytes.length<9||bytes.length>480)throw Error()
+ const flags=bytes[8]
+ let pos=9
+ const data={...state}
+ if(flags&1){
+ const wrap=bytes[pos++]
+ if(wrap>=216)throw Error()
+ data.paper=wrap%6
+ data.inner=Math.floor(wrap/6)%6
+ data.bow=Math.floor(wrap/36)
+ }
+ if(flags&2)data.spread=bytes[pos++]
+ const count=flags>>2
+ if(count>30||pos+count>bytes.length)throw Error()
+ if(count)data.flowers=Array.from(bytes.slice(pos,pos+count),code=>10*Math.floor(code/4)+code%4)
+ pos+=count
+ if(pos<bytes.length){
+ const length=bytes[pos++]
+ if(pos+length>bytes.length)throw Error()
+ data.name=decoder.decode(bytes.slice(pos,pos+length))
+ data.note=decoder.decode(bytes.slice(pos+length))
+ }
+ return data
+}
 let received=false
 try{
  if(location.hash){
- const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))))
+ const data=decodeGift(location.hash.slice(1))
  if(!Array.isArray(data.flowers)||!data.flowers.length||data.flowers.length>30||
  data.flowers.some(n=>!Number.isInteger(n)||n<0||Math.floor(n/10)>=kinds.length||n%10>3)||
  ![data.paper,data.bow].every(n=>Number.isInteger(n)&&n>=0&&n<6)||
@@ -2856,7 +2886,7 @@ $('msg').oninput=e=>{
  $('count').textContent=state.note.length+' / 70'
 }
 function gift(show){
- if(show&&!received)state.id=Array.from(crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,"0")).join("")
+ if(show&&!received)giftId=crypto.getRandomValues(new Uint8Array(8))
  $('edit').hidden=show
  $('gift').hidden=!show
  $('share').hidden=received
@@ -2877,8 +2907,25 @@ $('next').onclick=()=>{
  if(stepIndex===2)gift(true)
  else document.querySelectorAll('nav button')[stepIndex+1].click()
 }
+let giftId
 function link(){
- return location.href.split('#')[0]+'#'+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(state)))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")
+ const {flowers,paper,inner,bow,spread,name,note}=state
+ const custom=flowers.length!==initialFlowers.length||flowers.some((code,i)=>code!==initialFlowers[i])
+ const wrap=paper+6*inner+36*bow
+ const flags=(custom?flowers.length*4:0)+(spread!==100?2:0)+(wrap!==73?1:0)
+ const bytes=[...giftId,flags]
+ if(flags&1)bytes.push(wrap)
+ if(flags&2)bytes.push(spread)
+ if(custom)for(const code of flowers)bytes.push(4*Math.floor(code/10)+code%10)
+ if(name||note){
+ const encoder=new TextEncoder()
+ const recipient=encoder.encode(name)
+ bytes.push(recipient.length,...recipient,...encoder.encode(note))
+ }
+ const base=new URL(location.href)
+ base.search=''
+ base.hash='~'+btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")
+ return base.href
 }
 if(location.protocol==='file:'){
  $('copy').textContent='로컬 미리보기 링크 복사'
