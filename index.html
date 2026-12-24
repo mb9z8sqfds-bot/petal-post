@@ -2490,7 +2490,8 @@ function paperLayers(radius,paper){
  function position(a,h,layer){
  const back=(1+Math.cos(a))*.5
  const slope=(radius-.24)/(1.45+1.84*back)+.048*Math.cos(7*a)
- const r=.215+.012*layer+h*(slope+.012*layer)
+ const sideFold=1-.18*Math.sin(a)**2
+ const r=.215+.012*layer+h*(slope*sideFold+.009*layer)
  return [r*Math.sin(a),h-1,-r*Math.cos(a)]
  }
  // Rear sheets fan out behind the stems.
@@ -2666,24 +2667,27 @@ function build(){
  // Flower heads share a slowly widening dome. Greenery occupies its own outer ring.
  const headCount=state.flowers.filter(code=>code<70).length
  const greenCount=n-headCount
- const reach=(.92+.023*headCount)*spread
- const scale=.78
+ // Limit the change in spacing so a narrow wrap still leaves room for petals.
+ const density=.86+.14*spread
+ const reach=(.86+.023*headCount+.012*greenCount)*density
+ const scale=Math.min(.81,1.99*reach/Math.sqrt(Math.max(1,headCount)))*Math.min(1,density)
  let headIndex=0,greenIndex=0
- const radius=.53+reach
+ const radius=.34+reach
  paperLayers(radius,paper)
  for(let i=0;i<n;i++){
  const code=state.flowers[i],type=Math.floor(code/10)
  const green=type>=7
  const index=green?greenIndex++:headIndex++
- const angle=green?.37+tau*index/greenCount:index*2.39996+.38
- const r=green?reach*.89:headCount>1?reach*Math.sqrt(index/(headCount-1)):0
+ const ringSize=Math.min(10,greenCount)
+ const angle=green?.37+tau*index/Math.max(1,ringSize)+Math.floor(index/10)*.31:index*2.39996+.38
+ const r=green?reach*(.89-.18*Math.floor(index/10)):headCount>1?reach*Math.sqrt(index/(headCount-1)):0
  const x=r*Math.cos(angle),z=r*Math.sin(angle)
- const y=green?1.66-.22*z:1.62+.71*(1-(r/Math.max(.01,reach))**2)-.17*z+.08*Math.sin(i*3.9)
+ const y=green?1.66-.22*z+.33*Math.floor(index/10):1.62+.71*(1-(r/Math.max(.01,reach))**2)-.17*z+.08*Math.sin(i*3.9)
  stem(root,[x,y,z])
  const g=group(root,x,y,z)
  if(green)g.rotation.set(.57*Math.sin(angle),0,-.57*Math.cos(angle),'ZXY')
  else g.rotation.set(.22+.78*z/Math.max(.5,reach),.23*i,-.74*x/Math.max(.5,reach),'ZXY')
- g.scale.setScalar(scale*(type===1?1.09:1.01))
+ g.scale.setScalar(green?.76:scale*(type===1?1.09:1.01))
  bloom(g,type,colors[type][code%10])
  const side=x<0?-1:1
  foliage(x*.48,y*.53-.15,z*.46,-side*(.72+i%3*.23),.62,i%2?'#618448':'#375e37')
@@ -2735,6 +2739,7 @@ canvas.onlostpointercapture=e=>pointers.delete(e.pointerId)
 canvas.onwheel=e=>{e.preventDefault();scaleBy(Math.exp(-e.deltaY*.001))}
 $('reset').onclick=()=>{root.rotation.set(0,0,0);zoom=1;paint()}
 $('turn').onclick=()=>{root.rotation.y+=Math.PI/3;paint()}
+
 
 
 
@@ -2804,7 +2809,7 @@ function update(){
  minus.onclick=()=>{
  save()
  let i=list.lastIndexOf(k*10+chosen[k])
- if(i<0)i=list.findLastIndex(n=>Math.floor(n/10)===k)
+ if(i<0)i=list.map(n=>Math.floor(n/10)).lastIndexOf(k)
  list.splice(i,1)
  update()
  }
@@ -2821,6 +2826,7 @@ function update(){
  }
  $('wrap').insertAdjacentHTML('beforeend','<h3>꽃다발 펼치기</h3><input aria-label="꽃다발 펼치기" type="range" min="70" max="130" value="'+state.spread+'">')
  const range=$('wrap').lastChild
+ range.onchange=()=>{delete range.dataset.changed}
  range.oninput=()=>{
  if(!range.dataset.changed){save();range.dataset.changed='yes';$('undo').disabled=false}
  state.spread=+range.value
@@ -2881,6 +2887,8 @@ if(location.protocol==='file:'){
 }
 $('copy').onclick=async()=>{
  const url=link()
+ $('url').value=url
+ $('url').hidden=false
  try{
  await navigator.clipboard.writeText(url)
  $('status').textContent=location.protocol==='file:'?'복사했어요. 이 컴퓨터에서만 열려요.':'링크를 복사했어요!'
