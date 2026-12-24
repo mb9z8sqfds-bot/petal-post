@@ -2523,7 +2523,7 @@ function paperLayers(radius,paper){
  surface(root,shade,(u,v)=>{
  const a=[1.32,1.11,1.58][layer]+u*[1.94,2.36,2.1][layer]
  const wave=Math.sin(17*u+sign*layer)
- const height=[2.26,2.68,1.88][layer]*(1-u)**1.64+.51+.085*wave+.15*sign*(u-.5)
+ const height=[1.96,2.26,1.68][layer]*(1-u)**1.54+.96+.055*wave+.11*sign*(u-.5)
  return position(sign*a,height*v,9+2*layer+(sign+1)/2)
  },64,14)
  }
@@ -2669,16 +2669,16 @@ function build(){
  const reach=(.92+.023*headCount)*spread
  const scale=.78
  let headIndex=0,greenIndex=0
- const radius=.38+reach
+ const radius=.53+reach
  paperLayers(radius,paper)
  for(let i=0;i<n;i++){
  const code=state.flowers[i],type=Math.floor(code/10)
  const green=type>=7
  const index=green?greenIndex++:headIndex++
  const angle=green?.37+tau*index/greenCount:index*2.39996+.38
- const r=green?reach+.43:headCount>1?reach*Math.sqrt(index/(headCount-1)):0
+ const r=green?reach*.89:headCount>1?reach*Math.sqrt(index/(headCount-1)):0
  const x=r*Math.cos(angle),z=r*Math.sin(angle)
- const y=1.62+.71*(1-(r/Math.max(.01,reach))**2)-.32*z+.08*Math.sin(i*3.9)
+ const y=green?1.66-.22*z:1.62+.71*(1-(r/Math.max(.01,reach))**2)-.17*z+.08*Math.sin(i*3.9)
  stem(root,[x,y,z])
  const g=group(root,x,y,z)
  if(green)g.rotation.set(.57*Math.sin(angle),0,-.57*Math.cos(angle),'ZXY')
@@ -2686,7 +2686,7 @@ function build(){
  g.scale.setScalar(scale*(type===1?1.09:1.01))
  bloom(g,type,colors[type][code%10])
  const side=x<0?-1:1
- foliage(x*.62,y*.55-.27,z*.60,-side*(.72+i%3*.23),.84,i%2?'#618448':'#375e37')
+ foliage(x*.48,y*.53-.15,z*.46,-side*(.72+i%3*.23),.62,i%2?'#618448':'#375e37')
  }
  surface(root,ribbon,(u,v)=>{
  const a=tau*u,r=.355+.03*Math.sin(Math.PI*v)
@@ -2735,6 +2735,7 @@ canvas.onlostpointercapture=e=>pointers.delete(e.pointerId)
 canvas.onwheel=e=>{e.preventDefault();scaleBy(Math.exp(-e.deltaY*.001))}
 $('reset').onclick=()=>{root.rotation.set(0,0,0);zoom=1;paint()}
 $('turn').onclick=()=>{root.rotation.y+=Math.PI/3;paint()}
+
 
 
 
